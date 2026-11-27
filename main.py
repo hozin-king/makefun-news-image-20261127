@@ -1,34 +1,27 @@
-#!/usr/bin/env python3
-"""Entry program for the 27 November 2026 world-news broadsheet.
-
-Copies the front page (entry.png, built by build_news.py from
-stories.json) to the grader's output directory as entry.png.
-Standard library only; no network; deterministic: the same bytes
-every run.
-"""
-import os
-import shutil
+"""27 November 2026 broadsheet entrypoint: ships entry.png to the output directory."""
+from os import environ, makedirs
+from pathlib import Path
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-MAX_BYTES = 1024 * 1024
+MAGIC = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+LIMIT = 1024 * 1024
 
 
-def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    src = os.path.join(HERE, "entry.png")
-    with open(src, "rb") as fh:
-        head = fh.read(len(PNG_MAGIC))
-    if head != PNG_MAGIC:
-        raise SystemExit("entry.png is not a PNG file")
-    if os.path.getsize(src) > MAX_BYTES:
-        raise SystemExit("entry.png is over the 1 MiB gate limit")
-    dst = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(src, dst)
-    print(f"wrote {dst} ({os.path.getsize(dst)} bytes)")
+def run() -> int:
+    here = Path(__file__).resolve().parent
+    source = here / "entry.png"
+    data = source.read_bytes()
+    if data[:8] != MAGIC:
+        raise SystemExit("entry.png: bad PNG signature")
+    if len(data) > LIMIT:
+        raise SystemExit("entry.png: over the 1 MiB limit")
+    target_dir = Path(environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    makedirs(target_dir, exist_ok=True)
+    target = target_dir / "entry.png"
+    target.write_bytes(data)
+    print(f"entry.png ({len(data)} bytes) -> {target}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run())
